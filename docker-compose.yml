@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dota}
+      POSTGRES_USER: ${POSTGRES_USER:-dota}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dota-local-only}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dota} -d ${POSTGRES_DB:-dota}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [dota-internal]
+
+  db-init:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: sh -c "npm run db:migrate && npm run db:seed"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD:-dota-local-only}@postgres:5432/${POSTGRES_DB:-dota}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks: [dota-internal]
+
+  rest-api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: npm run start -w @dota/rest-api
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD:-dota-local-only}@postgres:5432/${POSTGRES_DB:-dota}?schema=public
+      REST_PORT: 3001
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports: ["3001:3001"]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:3001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [dota-internal]
+
+  graphql-api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: npm run start -w @dota/graphql-api
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD:-dota-local-only}@postgres:5432/${POSTGRES_DB:-dota}?schema=public
+      GRAPHQL_PORT: 3002
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports: ["3002:3002"]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:3002/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [dota-internal]
+
+  grpc-api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: npm run start -w @dota/grpc-api
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dota}:${POSTGRES_PASSWORD:-dota-local-only}@postgres:5432/${POSTGRES_DB:-dota}?schema=public
+      GRPC_PORT: 50051
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports: ["50051:50051"]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('net').connect(50051,'127.0.0.1',()=>s.end());s.on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [dota-internal]
+
+  developer-portal:
+    build:
+      context: .
+      dockerfile: docker/portal.Dockerfile
+    ports: ["8080:80"]
+    depends_on:
+      rest-api:
+        condition: service_healthy
+      graphql-api:
+        condition: service_healthy
+      grpc-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [dota-internal]
+
+volumes:
+  postgres-data:
+
+networks:
+  dota-internal:
+    driver: bridge

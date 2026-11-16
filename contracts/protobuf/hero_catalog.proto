@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package dota.heroes.v1;
+
+service HeroCatalog {
+  rpc GetHeroes (GetHeroesRequest) returns (GetHeroesResponse);
+}
+
+message GetHeroesRequest {}
+
+message GetHeroesResponse {
+  repeated Hero heroes = 1;
+}
+
+message Hero {
+  int32 id = 1;
+  string name = 2;
+  string localized_name = 3;
+  string primary_attribute = 4;
+  string attack_type = 5;
+  repeated string roles = 6;
+  int32 complexity = 7;
+  string image_url = 8;
+  string lore = 9;
+  BaseStats base_stats = 10;
+  repeated Ability abilities = 11;
+  repeated Talent talents = 12;
+  repeated string skill_build = 13;
+  repeated HeroBuild builds = 14;
+  string strategy = 15;
+  repeated string gameplay_tips = 16;
+  string guide_patch = 17;
+  string recommendation_source = 18;
+}
+
+message BaseStats {
+  int32 health = 1;
+  int32 mana = 2;
+  double armor = 3;
+  int32 attack_damage_min = 4;
+  int32 attack_damage_max = 5;
+  double strength = 6;
+  double agility = 7;
+  double intelligence = 8;
+  int32 movement_speed = 9;
+  int32 attack_range = 10;
+}
+
+message Ability {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string ability_type = 4;
+  string damage_type = 5;
+  string cooldown = 6;
+  string mana_cost = 7;
+  map<string, string> attributes = 8;
+  string image_url = 9;
+}
+
+message Talent {
+  int32 id = 1;
+  int32 tier = 2;
+  string choice = 3;
+  string description = 4;
+}
+
+message HeroBuild {
+  string phase = 1;
+  string label = 2;
+  string patch = 3;
+  string source = 4;
+  repeated BuildItem items = 5;
+}
+
+message BuildItem {
+  string name = 1;
+  int32 quantity = 2;
+  optional string notes = 3;
+  int32 sort_order = 4;
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101826">
+    <title>Dota API Playground</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/">DOTA<span> / API PLAYGROUND</span></a>
+      <a class="github" href="https://github.com/" rel="noreferrer">Developer preview</a>
+    </header>
+    <main>
+      <section class="hero">
+        <p class="eyebrow">ONE DOMAIN. THREE PROTOCOLS.</p>
+        <h1>Explore Dota heroes<br><span>your way.</span></h1>
+        <p class="intro">A hands-on playground for comparing REST, GraphQL and gRPC over one shared, persistent hero catalog.</p>
+        <a class="primary-link" href="http://localhost:3001/docs" target="_blank" rel="noreferrer">Open API docs <span>↗</span></a>
+      </section>
+      <section class="protocols" aria-label="API protocols">
+        <article class="card rest">
+          <div class="card-head"><span class="number">01</span><span class="badge">HTTP / JSON</span></div>
+          <h2>REST</h2>
+          <p>One resource endpoint returns the complete catalog. Browse its OpenAPI contract and try requests in Swagger UI.</p>
+          <code>GET /api/v1/heroes</code>
+          <a href="http://localhost:3001/docs" target="_blank" rel="noreferrer">Explore Swagger UI <span>↗</span></a>
+        </article>
+        <article class="card graphql">
+          <div class="card-head"><span class="number">02</span><span class="badge">HTTP / GraphQL</span></div>
+          <h2>GraphQL</h2>
+          <p>Ask for exactly the hero, abilities, talents and community guide fields your client needs.</p>
+          <code>query { heroes { id name } }</code>
+          <a href="http://localhost:3002/" target="_blank" rel="noreferrer">Open GraphiQL <span>↗</span></a>
+        </article>
+        <article class="card grpc">
+          <div class="card-head"><span class="number">03</span><span class="badge">HTTP/2 / Protobuf</span></div>
+          <h2>gRPC</h2>
+          <p>Call the typed unary RPC and inspect the Protocol Buffers service definition and reflection-enabled server.</p>
+          <code>HeroCatalog / GetHeroes</code>
+          <a href="/contracts/protobuf/hero_catalog.proto">View .proto contract <span>↗</span></a>
+        </article>
+      </section>
+      <section class="guide">
+        <div>
+          <p class="eyebrow">QUICK START</p>
+          <h2>Try gRPC locally</h2>
+          <p>With the stack running, grpcurl uses server reflection to discover available services.</p>
+        </div>
+        <pre><code>grpcurl -plaintext localhost:50051 list
+grpcurl -plaintext -d '{}' localhost:50051 \
+  dota.heroes.v1.HeroCatalog/GetHeroes</code></pre>
+      </section>
+      <footer>
+        <span>Local playground · PostgreSQL-backed</span>
+        <span>Build and strategy content is community/demo data, not official Valve recommendations.</span>
+      </footer>
+    </main>
+  </body>
+</html>

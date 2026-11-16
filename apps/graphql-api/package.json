@@ -1,0 +1,19 @@
+{
+  "name": "@dota/graphql-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@as-integrations/fastify": "^3.1.0",
+    "@dota/core": "1.0.0",
+    "@apollo/server": "^5.0.0",
+    "fastify": "^5.3.3",
+    "graphql": "^16.11.0"
+  }
+}

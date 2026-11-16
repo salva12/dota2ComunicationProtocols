@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dota
+          POSTGRES_USER: dota
+          POSTGRES_PASSWORD: dota-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dota -d dota"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://dota:dota-ci@localhost:5432/dota?schema=public
+      REST_PORT: 3001
+      GRAPHQL_PORT: 3002
+      GRPC_PORT: 50051
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npm run db:generate
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Migrate and seed PostgreSQL
+        run: npm run db:migrate && npm run db:seed
+      - name: Unit and integration tests
+        run: npm test
+      - name: Build all applications
+        run: npm run build

@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PrimaryAttribute {
+  STRENGTH
+  AGILITY
+  INTELLIGENCE
+  UNIVERSAL
+}
+
+enum AttackType {
+  MELEE
+  RANGED
+}
+
+enum BuildPhase {
+  STARTING
+  EARLY_GAME
+  CORE
+  SITUATIONAL
+  LATE_GAME
+}
+
+model Hero {
+  id                    Int           @id
+  name                  String        @unique
+  localizedName         String
+  primaryAttribute      PrimaryAttribute
+  attackType            AttackType
+  complexity            Int
+  imageUrl              String
+  lore                  String        @db.Text
+  skillBuild            Json
+  strategy              String        @db.Text
+  gameplayTips          Json
+  guidePatch            String
+  recommendationSource  String
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  baseStats             BaseStats?
+  abilities             HeroAbility[]
+  talents               Talent[]
+  builds                HeroBuild[]
+  roles                 HeroRole[]
+
+  @@index([primaryAttribute])
+}
+
+model BaseStats {
+  heroId          Int   @id
+  health          Int
+  mana            Int
+  armor           Float
+  attackDamageMin Int
+  attackDamageMax Int
+  strength        Float
+  agility         Float
+  intelligence    Float
+  movementSpeed   Int
+  attackRange     Int
+  hero            Hero  @relation(fields: [heroId], references: [id], onDelete: Cascade)
+}
+
+model Ability {
+  id          String        @id
+  name        String
+  description String        @db.Text
+  abilityType String
+  damageType  String
+  cooldown    String
+  manaCost    String
+  attributes  Json
+  imageUrl    String
+  heroes      HeroAbility[]
+}
+
+model HeroAbility {
+  heroId      Int
+  abilityId   String
+  orderIndex  Int
+  hero        Hero    @relation(fields: [heroId], references: [id], onDelete: Cascade)
+  ability     Ability @relation(fields: [abilityId], references: [id], onDelete: Cascade)
+
+  @@id([heroId, abilityId])
+  @@unique([heroId, orderIndex])
+  @@index([abilityId])
+}
+
+model Talent {
+  id          Int    @id @default(autoincrement())
+  heroId      Int
+  tier        Int
+  choice      String
+  description String @db.Text
+  hero        Hero   @relation(fields: [heroId], references: [id], onDelete: Cascade)
+
+  @@unique([heroId, tier, choice])
+  @@index([heroId, tier])
+}
+
+model HeroBuild {
+  id          Int         @id @default(autoincrement())
+  heroId      Int
+  phase       BuildPhase
+  label       String
+  patch       String
+  source      String
+  items       BuildItem[]
+  hero        Hero        @relation(fields: [heroId], references: [id], onDelete: Cascade)
+
+  @@unique([heroId, phase])
+  @@index([heroId])
+}
+
+model BuildItem {
+  id          Int       @id @default(autoincrement())
+  buildId     Int
+  name        String
+  quantity    Int       @default(1)
+  notes       String?
+  sortOrder   Int
+  build       HeroBuild @relation(fields: [buildId], references: [id], onDelete: Cascade)
+
+  @@unique([buildId, sortOrder])
+}
+
+model HeroRole {
+  heroId  Int
+  role    String
+  hero    Hero   @relation(fields: [heroId], references: [id], onDelete: Cascade)
+
+  @@id([heroId, role])
+  @@index([role])
+}

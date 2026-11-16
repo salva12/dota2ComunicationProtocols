@@ -1,0 +1,44 @@
+{
+  "name": "dota-api-playground",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "apps/rest-api",
+    "apps/graphql-api",
+    "apps/grpc-api"
+  ],
+  "scripts": {
+    "build": "npm run db:generate && npm run build --workspaces --if-present",
+    "test": "npm run db:generate && npm run build -w @dota/core && vitest run",
+    "test:unit": "npm run db:generate && npm run build -w @dota/core && vitest run packages/core/test/unit",
+    "test:integration": "npm run db:generate && npm run build -w @dota/core && vitest run packages/core/test/integration tests",
+    "lint": "eslint .",
+    "typecheck": "npm run db:generate && npm run build -w @dota/core && tsc --noEmit -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "dev": "concurrently -k -n rest,graphql,grpc -c blue,green,yellow \"npm run dev -w @dota/rest-api\" \"npm run dev -w @dota/graphql-api\" \"npm run dev -w @dota/grpc-api\"",
+    "db": "prisma",
+    "db:generate": "prisma generate --schema packages/core/prisma/schema.prisma",
+    "db:migrate": "prisma migrate deploy --schema packages/core/prisma/schema.prisma",
+    "db:seed": "tsx packages/core/prisma/seed.ts",
+    "db:setup": "npm run db:generate && npm run db:migrate && npm run db:seed"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.28.0",
+    "eslint-config-prettier": "^10.1.5",
+    "globals": "^16.2.0",
+    "prisma": "^6.14.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.34.1",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "@fastify/static": "^10.1.9"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
