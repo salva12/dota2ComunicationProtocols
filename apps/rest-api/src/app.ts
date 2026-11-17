@@ -122,7 +122,7 @@ export async function createRestApp(service: HeroCatalogService): Promise<Fastif
       tags: ['heroes'],
       summary: 'Get the complete hero catalog',
       description: 'Returns all heroes, abilities, talents, builds, base statistics, lore and community guide data.',
-      querystring: { type: 'object', additionalProperties: false },
+      querystring: { type: 'object', properties: {}, additionalProperties: false },
       response: {
         200: { $ref: 'HeroCatalogResponse#' },
         400: { $ref: 'ErrorResponse#' },

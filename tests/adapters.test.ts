@@ -87,6 +87,7 @@ describe('protocol adapters', () => {
     expect(openapiResponse.statusCode).toBe(200);
     expect(openapiResponse.json().openapi).toBe('3.0.3');
     expect(openapiResponse.json().paths['/api/v1/heroes']).toBeDefined();
+    expect(openapiResponse.json().paths['/api/v1/heroes'].get.parameters ?? []).toEqual([]);
 
     const invalidQuery = await rest.inject({ method: 'GET', url: '/api/v1/heroes?unexpected=true' });
     expect(invalidQuery.statusCode).toBe(400);

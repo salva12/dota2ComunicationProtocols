@@ -86,10 +86,12 @@ function normalized(hero: JsonRecord): JsonRecord {
   });
   const builds = records(hero['builds']).map((build) => ({
     ...build,
-    items: records(build['items']).map((item) => ({
-      ...item,
-      notes: item['notes'] || null
-    }))
+    items: records(build['items']).map((item) => {
+      const cleanItem = Object.fromEntries(
+        Object.entries(item).filter(([key]) => key !== '_notes')
+      );
+      return { ...cleanItem, notes: item['notes'] || null };
+    })
   }));
   return { ...hero, abilities, builds };
 }

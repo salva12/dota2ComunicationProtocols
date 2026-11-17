@@ -22,9 +22,11 @@ Open the **Developer Portal** at <http://localhost:8080>.
 | GraphiQL | <http://localhost:3002/> |
 | GraphQL endpoint | <http://localhost:3002/graphql> |
 | gRPC | `localhost:50051` |
-| PostgreSQL | `localhost:5432` |
+| PostgreSQL | `localhost:5433` |
 
-The compose file has demo-only local database defaults. Override `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, or `LOG_LEVEL` in a local `.env` file as needed. Do not use the example password outside local development.
+PostgreSQL is published on loopback only, so it is reachable from your machine but not exposed to your LAN. Connect from a database client with host `127.0.0.1`, port `5433`, database `dota`, user `dota`, and password `dota-local-only`. Or use `docker compose exec postgres psql -U dota -d dota`.
+
+The host database port defaults to `5433` to avoid conflicts with any existing local PostgreSQL service; change `POSTGRES_PORT` in `.env` if needed. The compose file has demo-only local database defaults. Override `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, or `LOG_LEVEL` in a local `.env` file as needed. Do not use the example password outside local development.
 
 To stop the services, run `docker compose down`. The named database volume is retained; `docker compose down -v` removes that data.
 

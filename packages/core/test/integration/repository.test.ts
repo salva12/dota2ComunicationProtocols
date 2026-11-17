@@ -22,7 +22,7 @@ describe('PostgreSQL hero repository', () => {
     expect(axe?.abilities).toHaveLength(4);
     expect(axe?.talents.length).toBeGreaterThan(0);
     expect(axe?.builds.map(({ phase }) => phase)).toEqual([
-      'CORE', 'EARLY_GAME', 'LATE_GAME', 'SITUATIONAL', 'STARTING'
+      'STARTING', 'EARLY_GAME', 'CORE', 'SITUATIONAL', 'LATE_GAME'
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import grpc, {
   type GrpcObject,
   type sendUnaryData,
@@ -14,7 +14,7 @@ import {
 } from '@dota/core';
 
 function registerHeroCatalog(server: Server, service: HeroCatalogService): void {
-  const protoPath = resolve(process.cwd(), 'contracts/protobuf/hero_catalog.proto');
+  const protoPath = fileURLToPath(new URL('../../../contracts/protobuf/hero_catalog.proto', import.meta.url));
   const packageDefinition = protoLoader.loadSync(protoPath, {
     keepCase: false,
     longs: Number,
