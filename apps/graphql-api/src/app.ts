@@ -10,7 +10,10 @@ export async function createGraphqlApp(service: HeroCatalogService): Promise<Fas
     typeDefs,
     resolvers: {
       ...resolvers,
-      Query: { heroes: () => service.getHeroes() }
+      Query: {
+        heroes: () => service.getHeroes(),
+        hero: (_parent: unknown, args: { id: number }) => service.getHero(args.id)
+      }
     }
   });
   await apollo.start();

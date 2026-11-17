@@ -4,6 +4,7 @@ import protoLoader, { type ServiceDefinition as ProtoServiceDefinition } from '@
 import { createRestApp } from '../apps/rest-api/src/app.js';
 import { createGraphqlApp } from '../apps/graphql-api/src/app.js';
 import { startGrpcServer } from '../apps/grpc-api/src/server.js';
+import { createPlaygroundRelay } from '../apps/grpc-api/src/playground-relay.js';
 import type { Hero, HeroCatalogService } from '@dota/core';
 
 const hero: Hero = {
@@ -45,18 +46,26 @@ const hero: Hero = {
   guidePatch: '7.39c',
   recommendationSource: 'Community demo guide; not an official Valve recommendation'
 };
-const service: HeroCatalogService = { getHeroes: async () => [hero] };
+const service: HeroCatalogService = {
+  getHeroes: async () => [hero],
+  getHero: async (id) => id === hero.id ? hero : null
+};
 const grpcPort = 51052;
+const relayPort = 51053;
 let rest: Awaited<ReturnType<typeof createRestApp>>;
 let graphql: Awaited<ReturnType<typeof createGraphqlApp>>;
+let relay: Awaited<ReturnType<typeof createPlaygroundRelay>>;
 let grpcServer: grpc.Server;
 let grpcClient: grpc.Client;
+let getHeroMethod: ProtoServiceDefinition['GetHero'];
 let grpcMethod: ProtoServiceDefinition['GetHeroes'];
 
 beforeAll(async () => {
   rest = await createRestApp(service);
   graphql = await createGraphqlApp(service);
   grpcServer = await startGrpcServer(service, grpcPort);
+  relay = await createPlaygroundRelay(`127.0.0.1:${grpcPort}`);
+  await relay.listen({ host: '127.0.0.1', port: relayPort });
   const packageDefinition = protoLoader.loadSync('contracts/protobuf/hero_catalog.proto', {
     keepCase: false, longs: Number, enums: String, defaults: true, oneofs: true
   });
@@ -64,11 +73,15 @@ beforeAll(async () => {
   const method = serviceDefinition['GetHeroes'];
   if (!method) throw new Error('GetHeroes protobuf method definition is missing.');
   grpcMethod = method;
+  const getHero = serviceDefinition['GetHero'];
+  if (!getHero) throw new Error('GetHero protobuf method definition is missing.');
+  getHeroMethod = getHero;
   grpcClient = new grpc.Client(`127.0.0.1:${grpcPort}`, grpc.credentials.createInsecure());
 }, 30_000);
 
 afterAll(async () => {
   grpcClient?.close();
+  await relay?.close();
   if (grpcServer) {
     await new Promise<void>((resolveShutdown, rejectShutdown) => {
       grpcServer.tryShutdown((error) => error ? rejectShutdown(error) : resolveShutdown());
@@ -93,18 +106,36 @@ describe('protocol adapters', () => {
     expect(invalidQuery.statusCode).toBe(400);
     expect(invalidQuery.json().error.code).toBe('VALIDATION_ERROR');
 
+    const restHero = await rest.inject({ method: 'GET', url: '/api/v1/heroes/2' });
+    expect(restHero.statusCode).toBe(200);
+    expect(restHero.json().data).toMatchObject({ id: 2, name: 'Axe' });
+    expect((await rest.inject({ method: 'GET', url: '/api/v1/heroes/0' })).statusCode).toBe(400);
+    expect((await rest.inject({ method: 'GET', url: '/api/v1/heroes/999' })).statusCode).toBe(404);
+
     const graphqlResponse = await graphql.inject({
       method: 'POST',
       url: '/graphql',
-      payload: { query: '{ heroes { id name abilities { name attributes { key value } } } }' }
+      payload: {
+        query: 'query Hero($id: Int!) { hero(id: $id) { id name abilities { name attributes { key value } } } }',
+        variables: { id: 2 }
+      }
     });
     expect(graphqlResponse.statusCode).toBe(200);
-    const graphqlHero = graphqlResponse.json().data.heroes[0];
+    const graphqlHero = graphqlResponse.json().data.hero;
     expect(graphqlHero).toMatchObject({
       id: 2,
       name: 'Axe',
       abilities: [{ name: 'Berserker’s Call', attributes: [{ key: 'radius', value: '300' }] }]
     });
+    const missingGraphqlHero = await graphql.inject({
+      method: 'POST',
+      url: '/graphql',
+      payload: {
+        query: 'query Hero($id: Int!) { hero(id: $id) { id name } }',
+        variables: { id: 999 }
+      }
+    });
+    expect(missingGraphqlHero.json().data.hero).toBeNull();
     const graphiqlResponse = await graphql.inject({ method: 'GET', url: '/' });
     expect(graphiqlResponse.statusCode).toBe(200);
     expect(graphiqlResponse.headers['content-type']).toContain('text/html');
@@ -130,5 +161,28 @@ describe('protocol adapters', () => {
       builds: [{ phase: 'STARTING', items: [{ name: 'Tango', quantity: 1 }] }],
       recommendationSource: 'Community demo guide; not an official Valve recommendation'
     });
+
+    const grpcHero = await new Promise<Record<string, unknown>>((resolveCall, rejectCall) => {
+      grpcClient.makeUnaryRequest(
+        getHeroMethod.path,
+        getHeroMethod.requestSerialize,
+        getHeroMethod.responseDeserialize,
+        { id: 2 },
+        (error, response) => {
+          if (error) rejectCall(error);
+          else if (!response) rejectCall(new Error('GetHero returned no response.'));
+          else resolveCall(response as Record<string, unknown>);
+        }
+      );
+    });
+    expect(grpcHero['hero']).toMatchObject({ id: 2, name: 'Axe' });
+
+    const relayedHero = await relay.inject({ method: 'GET', url: '/heroes/2' });
+    expect(relayedHero.statusCode).toBe(200);
+    expect(relayedHero.json()).toMatchObject({
+      data: { id: 2, name: 'Axe' },
+      metrics: { grpcRoundTripMs: expect.any(Number), protobufBytes: expect.any(Number) }
+    });
+    expect((await relay.inject({ method: 'GET', url: '/heroes/999' })).statusCode).toBe(404);
   });
 });

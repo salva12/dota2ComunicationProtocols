@@ -19,6 +19,7 @@ let restUrl = '';
 let graphqlUrl = '';
 let grpcClient: grpc.Client;
 let grpcMethod: ProtoServiceDefinition['GetHeroes'];
+let grpcHeroMethod: ProtoServiceDefinition['GetHero'];
 
 const query = `query {
   heroes {
@@ -50,6 +51,9 @@ beforeAll(async () => {
   const method = serviceDefinition['GetHeroes'];
   if (!method) throw new Error('GetHeroes protobuf method definition is missing.');
   grpcMethod = method;
+  const heroMethod = serviceDefinition['GetHero'];
+  if (!heroMethod) throw new Error('GetHero protobuf method definition is missing.');
+  grpcHeroMethod = heroMethod;
   grpcClient = new grpc.Client(`127.0.0.1:${grpcPort}`, grpc.credentials.createInsecure());
 }, 30_000);
 
@@ -134,5 +138,52 @@ describe('REST, GraphQL and gRPC contract parity', () => {
     expect(grpcHero).toBeDefined();
     expect(normalized(restHero!)).toEqual(normalized(graphqlHero!));
     expect(normalized(restHero!)).toEqual(normalized(grpcHero!));
+  });
+
+  it('returns equivalent single-hero data through each protocol', async () => {
+    const restResponse = await fetch(`${restUrl}/api/v1/heroes/2`);
+    expect(restResponse.status).toBe(200);
+    const restHero = object(object(await restResponse.json())['data']);
+
+    const graphqlResponse = await fetch(`${graphqlUrl}/graphql`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        query: `query Hero($id: Int!) {
+          hero(id: $id) {
+            id name localizedName primaryAttribute attackType roles complexity imageUrl lore
+            baseStats { health mana armor attackDamageMin attackDamageMax strength agility intelligence movementSpeed attackRange }
+            abilities { id name description abilityType damageType cooldown manaCost imageUrl attributes { key value } }
+            talents { id tier choice description }
+            skillBuild
+            builds { phase label patch source items { name quantity notes sortOrder } }
+            strategy gameplayTips guidePatch recommendationSource
+          }
+        }`,
+        variables: { id: 2 }
+      })
+    });
+    expect(graphqlResponse.status).toBe(200);
+    const graphqlData = object(await graphqlResponse.json());
+    expect(graphqlData['errors']).toBeUndefined();
+    const graphqlHero = object(object(graphqlData['data'])['hero']);
+
+    const grpcResponse = await new Promise<JsonRecord>((resolveCall, rejectCall) => {
+      grpcClient.makeUnaryRequest(
+        grpcHeroMethod.path,
+        grpcHeroMethod.requestSerialize,
+        grpcHeroMethod.responseDeserialize,
+        { id: 2 },
+        (error, response) => {
+          if (error) rejectCall(error);
+          else if (!response) rejectCall(new Error('GetHero returned no response.'));
+          else resolveCall(object(response));
+        }
+      );
+    });
+    const grpcHero = object(grpcResponse['hero']);
+
+    expect(normalized(restHero)).toEqual(normalized(graphqlHero));
+    expect(normalized(restHero)).toEqual(normalized(grpcHero));
   });
 });

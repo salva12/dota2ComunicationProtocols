@@ -4,58 +4,263 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101826">
-    <title>Dota API Playground</title>
+    <title>Dota API Protocol Lab</title>
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="/">DOTA<span> / API PLAYGROUND</span></a>
-      <a class="github" href="https://github.com/" rel="noreferrer">Developer preview</a>
+      <a class="brand" href="/">DOTA<span> / PROTOCOL LAB</span></a>
+      <span class="live"><i></i> LIVE · SHARED POSTGRESQL DATA</span>
     </header>
     <main>
       <section class="hero">
-        <p class="eyebrow">ONE DOMAIN. THREE PROTOCOLS.</p>
-        <h1>Explore Dota heroes<br><span>your way.</span></h1>
-        <p class="intro">A hands-on playground for comparing REST, GraphQL and gRPC over one shared, persistent hero catalog.</p>
-        <a class="primary-link" href="http://localhost:3001/docs" target="_blank" rel="noreferrer">Open API docs <span>↗</span></a>
+        <p class="eyebrow">ONE DOMAIN. THREE WAYS TO ASK.</p>
+        <h1>Same hero.<br><span>Different wire.</span></h1>
+        <p class="intro">Run the same hero lookup through REST, GraphQL and gRPC. Compare how you call them, what comes back, and the time and payload size for this request.</p>
+        <div class="hero-links">
+          <a class="primary-link" href="#playground">Try the playground <span>↓</span></a>
+          <a class="text-link" href="http://localhost:3001/docs" target="_blank" rel="noreferrer">Open OpenAPI docs ↗</a>
+          <a class="text-link" href="http://localhost:3002/" target="_blank" rel="noreferrer">Open GraphiQL ↗</a>
+        </div>
       </section>
-      <section class="protocols" aria-label="API protocols">
-        <article class="card rest">
-          <div class="card-head"><span class="number">01</span><span class="badge">HTTP / JSON</span></div>
-          <h2>REST</h2>
-          <p>One resource endpoint returns the complete catalog. Browse its OpenAPI contract and try requests in Swagger UI.</p>
-          <code>GET /api/v1/heroes</code>
-          <a href="http://localhost:3001/docs" target="_blank" rel="noreferrer">Explore Swagger UI <span>↗</span></a>
-        </article>
-        <article class="card graphql">
-          <div class="card-head"><span class="number">02</span><span class="badge">HTTP / GraphQL</span></div>
-          <h2>GraphQL</h2>
-          <p>Ask for exactly the hero, abilities, talents and community guide fields your client needs.</p>
-          <code>query { heroes { id name } }</code>
-          <a href="http://localhost:3002/" target="_blank" rel="noreferrer">Open GraphiQL <span>↗</span></a>
-        </article>
-        <article class="card grpc">
-          <div class="card-head"><span class="number">03</span><span class="badge">HTTP/2 / Protobuf</span></div>
-          <h2>gRPC</h2>
-          <p>Call the typed unary RPC and inspect the Protocol Buffers service definition and reflection-enabled server.</p>
-          <code>HeroCatalog / GetHeroes</code>
-          <a href="/contracts/protobuf/hero_catalog.proto">View .proto contract <span>↗</span></a>
-        </article>
+
+      <section class="playground" id="playground">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">INTERACTIVE COMPARISON</p>
+            <h2>Look up one hero</h2>
+            <p>Pick a hero, then run one protocol or all three in parallel.</p>
+          </div>
+          <div class="picker">
+            <label for="hero-select">Hero</label>
+            <select id="hero-select" disabled><option>Loading heroes…</option></select>
+            <button id="compare-all" class="primary-link" disabled>Compare all <span>→</span></button>
+          </div>
+        </div>
+        <p id="playground-status" class="status" role="status">Connecting to the hero catalog…</p>
+        <div class="comparison-grid">
+          <article class="result-card rest-card" data-protocol="rest">
+            <div class="card-head"><span class="number">01</span><span class="badge">HTTP · JSON</span></div>
+            <h3>REST</h3>
+            <p>One URL identifies one resource. The server returns its complete representation.</p>
+            <code class="request-code">GET /api/v1/heroes/{id}</code>
+            <button class="run-button" data-run="rest" disabled>Run REST request</button>
+            <div class="metrics" aria-live="polite">
+              <div><span>Browser round-trip</span><strong data-time="rest">—</strong></div>
+              <div><span>JSON response body</span><strong data-size="rest">—</strong></div>
+            </div>
+            <details class="response"><summary>Response preview</summary><pre data-output="rest">Run a request to see the response.</pre></details>
+          </article>
+          <article class="result-card graphql-card" data-protocol="graphql">
+            <div class="card-head"><span class="number">02</span><span class="badge">HTTP · GRAPHQL</span></div>
+            <h3>GraphQL</h3>
+            <p>Send a query with an ID and select the fields you want in the response.</p>
+            <code class="request-code">query { hero(id: $id) { … } }</code>
+            <button class="run-button" data-run="graphql" disabled>Run GraphQL request</button>
+            <div class="metrics" aria-live="polite">
+              <div><span>Browser round-trip</span><strong data-time="graphql">—</strong></div>
+              <div><span>JSON response body</span><strong data-size="graphql">—</strong></div>
+            </div>
+            <details class="response"><summary>Response preview</summary><pre data-output="graphql">Run a request to see the response.</pre></details>
+          </article>
+          <article class="result-card grpc-card" data-protocol="grpc">
+            <div class="card-head"><span class="number">03</span><span class="badge">HTTP/2 · PROTOBUF</span></div>
+            <h3>gRPC</h3>
+            <p>Call a typed unary method. The portal relays it to the native gRPC server.</p>
+            <code class="request-code">HeroCatalog / GetHero</code>
+            <button class="run-button" data-run="grpc" disabled>Run gRPC request</button>
+            <div class="metrics" aria-live="polite">
+              <div><span>Browser round-trip</span><strong data-time="grpc">—</strong></div>
+              <div><span>Protobuf response</span><strong data-size="grpc">—</strong></div>
+              <div><span>gRPC server round-trip</span><strong data-rpc-time>—</strong></div>
+            </div>
+            <details class="response"><summary>Decoded response preview</summary><pre data-output="grpc">Run a request to see the response.</pre></details>
+          </article>
+        </div>
+        <p class="measurement-note"><strong>How to read these numbers:</strong> browser round-trip includes local network and service overhead; JSON sizes are the actual REST/GraphQL response bodies, while gRPC size is the serialized Protobuf response before the portal relay converts it to JSON. These are local demo measurements, not a general protocol benchmark. GraphQL asks for the same hero fields here; in normal use it can request fewer.</p>
       </section>
-      <section class="guide">
+
+      <section class="protocol-guide">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">THE DIFFERENCES</p>
+            <h2>Three protocols, one application</h2>
+            <p>Each adapter calls the same catalog service and PostgreSQL repository.</p>
+          </div>
+        </div>
+        <div class="guide-grid">
+          <article class="guide-card">
+            <span class="guide-mark rest-mark">GET</span>
+            <h3>REST · resource-oriented</h3>
+            <p>HTTP method and URL describe the resource. JSON is straightforward to inspect and cache; responses normally follow the endpoint’s fixed shape.</p>
+            <a href="http://localhost:3001/docs" target="_blank" rel="noreferrer">Explore Swagger UI ↗</a>
+          </article>
+          <article class="guide-card">
+            <span class="guide-mark graphql-mark">GQL</span>
+            <h3>GraphQL · query-oriented</h3>
+            <p>A query names the data and fields the client needs. One endpoint serves flexible queries; the GraphQL schema provides types and introspection.</p>
+            <a href="http://localhost:3002/" target="_blank" rel="noreferrer">Try a query in GraphiQL ↗</a>
+          </article>
+          <article class="guide-card">
+            <span class="guide-mark grpc-mark">RPC</span>
+            <h3>gRPC · contract-oriented</h3>
+            <p>A Protobuf service defines typed methods and messages. gRPC uses HTTP/2 and compact binary payloads; use grpcurl or a native client to call it directly.</p>
+            <a href="/contracts/protobuf/hero_catalog.proto">Read the .proto contract ↗</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="guide grpc-quick">
         <div>
-          <p class="eyebrow">QUICK START</p>
-          <h2>Try gRPC locally</h2>
-          <p>With the stack running, grpcurl uses server reflection to discover available services.</p>
+          <p class="eyebrow">NATIVE gRPC</p>
+          <h2>Try it with grpcurl</h2>
+          <p>The browser demo uses a small same-origin relay because browsers do not speak native gRPC directly. This command calls the gRPC server itself.</p>
         </div>
         <pre><code>grpcurl -plaintext localhost:50051 list
-grpcurl -plaintext -d '{}' localhost:50051 \
-  dota.heroes.v1.HeroCatalog/GetHeroes</code></pre>
+grpcurl -plaintext -d '{"id":2}' localhost:50051 \
+  dota.heroes.v1.HeroCatalog/GetHero</code></pre>
       </section>
       <footer>
-        <span>Local playground · PostgreSQL-backed</span>
-        <span>Build and strategy content is community/demo data, not official Valve recommendations.</span>
+        <span>Local protocol playground · PostgreSQL-backed</span>
+        <span>Guides and item builds are community/demo data, not official Valve recommendations.</span>
       </footer>
     </main>
+    <script type="module">
+      const select = document.querySelector('#hero-select');
+      const compareButton = document.querySelector('#compare-all');
+      const status = document.querySelector('#playground-status');
+      const runButtons = [...document.querySelectorAll('[data-run]')];
+      const protocolNames = { rest: 'REST', graphql: 'GraphQL', grpc: 'gRPC' };
+
+      const graphqlQuery = `query CompareHero($id: Int!) {
+        hero(id: $id) {
+          id name localizedName primaryAttribute attackType roles complexity imageUrl lore
+          baseStats { health mana armor attackDamageMin attackDamageMax strength agility intelligence movementSpeed attackRange }
+          abilities { id name description abilityType damageType cooldown manaCost imageUrl attributes { key value } }
+          talents { id tier choice description }
+          skillBuild
+          builds { phase label patch source items { name quantity notes sortOrder } }
+          strategy gameplayTips guidePatch recommendationSource
+        }
+      }`;
+
+      function setBusy(busy) {
+        compareButton.disabled = busy || select.options.length === 0;
+        select.disabled = busy || select.options.length === 0;
+        runButtons.forEach((button) => { button.disabled = busy || select.options.length === 0; });
+        compareButton.innerHTML = busy ? 'Comparing…' : 'Compare all <span>→</span>';
+      }
+
+      function selectedHeroId() {
+        return Number(select.value);
+      }
+
+      async function fetchJson(url, options) {
+        const startedAt = performance.now();
+        const response = await fetch(url, options);
+        const body = await response.text();
+        const elapsedMs = performance.now() - startedAt;
+        const sizeBytes = new TextEncoder().encode(body).byteLength;
+        let payload;
+        try {
+          payload = JSON.parse(body);
+        } catch {
+          throw new Error(`Expected JSON from ${url} (HTTP ${response.status}).`);
+        }
+        if (!response.ok) throw new Error(payload.error?.message ?? `Request failed (HTTP ${response.status}).`);
+        return { payload, elapsedMs, sizeBytes };
+      }
+
+      async function runProtocol(protocol) {
+        const id = selectedHeroId();
+        const output = document.querySelector(`[data-output="${protocol}"]`);
+        const time = document.querySelector(`[data-time="${protocol}"]`);
+        const size = document.querySelector(`[data-size="${protocol}"]`);
+        const rpcTime = document.querySelector('[data-rpc-time]');
+        output.closest('details').open = true;
+        output.textContent = 'Request in progress…';
+        document.querySelector(`[data-protocol="${protocol}"]`).classList.remove('request-error');
+
+        try {
+          let result;
+          let businessData;
+          if (protocol === 'rest') {
+            result = await fetchJson(`/api/v1/heroes/${id}`);
+            businessData = result.payload.data;
+          } else if (protocol === 'graphql') {
+            result = await fetchJson('/graphql', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ query: graphqlQuery, variables: { id } })
+            });
+            if (result.payload.errors?.length) throw new Error(result.payload.errors[0].message);
+            businessData = result.payload.data.hero;
+          } else {
+            result = await fetchJson(`/grpc-playground/heroes/${id}`);
+            businessData = result.payload.data;
+          }
+
+          time.textContent = `${result.elapsedMs.toFixed(1)} ms`;
+          if (protocol === 'grpc') {
+            size.textContent = `${result.payload.metrics.protobufBytes} B Protobuf`;
+            rpcTime.textContent = `${result.payload.metrics.grpcRoundTripMs.toFixed(2)} ms`;
+          } else {
+            size.textContent = `${result.sizeBytes.toLocaleString()} B JSON`;
+          }
+          output.textContent = JSON.stringify(businessData, null, 2);
+          return { protocol, elapsedMs: result.elapsedMs };
+        } catch (error) {
+          time.textContent = 'Failed';
+          size.textContent = '—';
+          if (protocol === 'grpc') rpcTime.textContent = '—';
+          output.textContent = error instanceof Error ? error.message : String(error);
+          document.querySelector(`[data-protocol="${protocol}"]`).classList.add('request-error');
+          return { protocol, error };
+        }
+      }
+
+      async function loadHeroes() {
+        try {
+          const response = await fetchJson('/api/v1/heroes');
+          select.replaceChildren(...response.payload.data.map((hero) => {
+            const option = document.createElement('option');
+            option.value = hero.id;
+            option.textContent = `${hero.localizedName}  ·  #${hero.id}`;
+            return option;
+          }));
+          select.disabled = false;
+          setBusy(false);
+          status.textContent = `${response.payload.data.length} heroes ready · all protocols use the same selected hero.`;
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : String(error);
+          status.classList.add('error');
+        }
+      }
+
+      runButtons.forEach((button) => {
+        button.addEventListener('click', async () => {
+          setBusy(true);
+          await runProtocol(button.dataset.run);
+          setBusy(false);
+        });
+      });
+
+      compareButton.addEventListener('click', async () => {
+        setBusy(true);
+        const results = await Promise.all(['rest', 'graphql', 'grpc'].map(runProtocol));
+        const completed = results.filter((result) => !result.error);
+        document.querySelectorAll('.result-card').forEach((card) => card.classList.remove('fastest'));
+        if (completed.length) {
+          const fastest = completed.reduce((best, current) => current.elapsedMs < best.elapsedMs ? current : best);
+          document.querySelector(`[data-protocol="${fastest.protocol}"]`).classList.add('fastest');
+          status.textContent = `Comparison complete · ${protocolNames[fastest.protocol]} had the shortest browser round-trip for this run.`;
+        } else {
+          status.textContent = 'Comparison complete · all requests failed. Check the response panels for details.';
+        }
+        setBusy(false);
+      });
+
+      loadHeroes();
+    </script>
   </body>
 </html>

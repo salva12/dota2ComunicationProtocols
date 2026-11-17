@@ -36,15 +36,16 @@ To stop the services, run `docker compose down`. The named database volume is re
 
 ```sh
 curl http://localhost:3001/api/v1/heroes
+curl http://localhost:3001/api/v1/heroes/2
 ```
 
-The one business endpoint returns `{ "data": [ ... ] }` with each hero's biography, base stats, abilities, talents, recommended skill build, categorized item builds and gameplay guide.
+The catalog endpoint returns `{ "data": [ ... ] }`; the single-hero endpoint returns `{ "data": { ... } }`. Both include biography, base stats, abilities, talents, recommended skill build, categorized item builds and gameplay guide.
 
 ### GraphQL
 
 ```graphql
 query {
-  heroes {
+  hero(id: 2) {
     id
     name
     primaryAttribute
@@ -65,9 +66,21 @@ The service definition is [hero_catalog.proto](./contracts/protobuf/hero_catalog
 grpcurl -plaintext localhost:50051 list
 grpcurl -plaintext -d '{}' localhost:50051 \
   dota.heroes.v1.HeroCatalog/GetHeroes
+grpcurl -plaintext -d '{"id":2}' localhost:50051 \
+  dota.heroes.v1.HeroCatalog/GetHero
 ```
 
-The local server enables gRPC reflection. The RPC is unary and returns the complete catalog.
+The local server enables gRPC reflection. `GetHeroes` returns the complete catalog; `GetHero` returns one hero by ID. Both are unary RPC methods.
+
+## Compare protocols in the portal
+
+Open <http://localhost:8080>, choose a seeded hero, then run one request or **Compare all**. The playground issues the same single-hero lookup through each protocol and shows the response preview, browser round-trip time and response size.
+
+- REST uses `GET /api/v1/heroes/{id}` and returns JSON.
+- GraphQL calls `hero(id: Int!)` and requests the same hero fields.
+- gRPC calls the native `HeroCatalog/GetHero` Protobuf RPC. Since browsers cannot call native gRPC directly, the portal sends the request through an internal same-origin relay. The relay times the gRPC request and reports the actual encoded Protobuf response size; it does not replace the RPC with REST.
+
+Browser round-trip numbers include local browser/network overhead and are useful for this hands-on comparison, not a general benchmark. REST and GraphQL sizes are their JSON response bodies; gRPC size is its Protobuf response bytes, so it excludes the relay's JSON wrapper.
 
 ## Architecture
 
@@ -82,7 +95,7 @@ gRPC (grpc-js + Protobuf) ────┘
 - `packages/core/src/infrastructure`: Prisma repository and client.
 - `packages/core/prisma`: relational schema, checked-in SQL migration and idempotent demo seed.
 - `apps/rest-api`, `apps/graphql-api`, `apps/grpc-api`: presentation adapters; no protocol owns business rules.
-- `apps/developer-portal`: static developer landing page.
+- `apps/developer-portal`: interactive protocol comparison playground.
 - `contracts/protobuf`: gRPC contract.
 - `docker`: API and portal images plus portal web-server configuration.
 
@@ -100,7 +113,7 @@ npm run db:setup
 npm run dev
 ```
 
-`npm run dev` starts all three APIs; the portal remains available through the portal container or can be served as static files from `apps/developer-portal`. `DATABASE_URL` must be set for local API execution.
+`npm run dev` starts all three APIs; the portal remains available through its container or can be served as static files from `apps/developer-portal`. `DATABASE_URL` must be set for local API execution. The gRPC API also starts an internal HTTP relay on port `50052` for the browser playground; the relay calls the native gRPC service on port `50051`.
 
 Root scripts:
 

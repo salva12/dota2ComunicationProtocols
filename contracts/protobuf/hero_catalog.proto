@@ -4,12 +4,21 @@ package dota.heroes.v1;
 
 service HeroCatalog {
   rpc GetHeroes (GetHeroesRequest) returns (GetHeroesResponse);
+  rpc GetHero (GetHeroRequest) returns (GetHeroResponse);
 }
 
 message GetHeroesRequest {}
 
 message GetHeroesResponse {
   repeated Hero heroes = 1;
+}
+
+message GetHeroRequest {
+  int32 id = 1;
+}
+
+message GetHeroResponse {
+  Hero hero = 1;
 }
 
 message Hero {

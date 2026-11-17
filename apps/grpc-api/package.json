@@ -13,6 +13,7 @@
     "@dota/core": "1.0.0",
     "@grpc/grpc-js": "^1.13.4",
     "@grpc/proto-loader": "^0.7.15",
-    "@grpc/reflection": "^1.0.4"
+    "@grpc/reflection": "^1.0.4",
+    "fastify": "^5.3.3"
   }
 }

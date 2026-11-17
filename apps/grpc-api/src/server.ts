@@ -48,6 +48,37 @@ function registerHeroCatalog(server: Server, service: HeroCatalogService): void 
           });
         }
       );
+    },
+    GetHero: (
+      call: ServerUnaryCall<{ id: number }, Record<string, unknown>>,
+      callback: sendUnaryData<Record<string, unknown>>
+    ) => {
+      void service.getHero(call.request.id).then(
+        (hero) => {
+          if (!hero) {
+            callback({
+              code: grpc.status.NOT_FOUND,
+              details: `Hero ${call.request.id} was not found.`,
+              metadata: new grpc.Metadata()
+            });
+            return;
+          }
+          callback(null, { hero: toProtoHero(hero) });
+        },
+        (error: unknown) => {
+          console.error(JSON.stringify({
+            level: 'error',
+            event: 'grpc_get_hero_failed',
+            heroId: call.request.id,
+            error: error instanceof Error ? error.message : String(error)
+          }));
+          callback({
+            code: grpc.status.INTERNAL,
+            details: 'Unable to retrieve the hero.',
+            metadata: new grpc.Metadata()
+          });
+        }
+      );
     }
   });
   new ReflectionService(packageDefinition).addToServer(server);

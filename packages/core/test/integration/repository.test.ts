@@ -24,6 +24,8 @@ describe('PostgreSQL hero repository', () => {
     expect(axe?.builds.map(({ phase }) => phase)).toEqual([
       'STARTING', 'EARLY_GAME', 'CORE', 'SITUATIONAL', 'LATE_GAME'
     ]);
+    await expect(service.getHero(2)).resolves.toMatchObject({ name: 'Axe', abilities: expect.any(Array) });
+    await expect(service.getHero(9999)).resolves.toBeNull();
   });
 });
 

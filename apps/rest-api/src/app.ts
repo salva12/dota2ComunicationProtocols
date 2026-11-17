@@ -81,6 +81,12 @@ const schemas = [
     properties: { data: { type: 'array', items: { $ref: 'Hero#' } } }
   },
   {
+    $id: 'HeroResponse',
+    type: 'object',
+    required: ['data'],
+    properties: { data: { $ref: 'Hero#' } }
+  },
+  {
     $id: 'ErrorResponse',
     type: 'object',
     required: ['error'],
@@ -130,6 +136,32 @@ export async function createRestApp(service: HeroCatalogService): Promise<Fastif
       }
     }
   }, async () => ({ data: await service.getHeroes() }));
+
+  app.get<{ Params: { id: number } }>('/api/v1/heroes/:id', {
+    schema: {
+      tags: ['heroes'],
+      summary: 'Get one hero by ID',
+      description: 'Returns a hero and all associated catalog and community guide data.',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'integer', minimum: 1 } },
+        additionalProperties: false
+      },
+      response: {
+        200: { $ref: 'HeroResponse#' },
+        400: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+        500: { $ref: 'ErrorResponse#' }
+      }
+    }
+  }, async (request, reply) => {
+    const hero = await service.getHero(request.params.id);
+    if (!hero) {
+      return reply.code(404).send({ error: { code: 'HERO_NOT_FOUND', message: `Hero ${request.params.id} was not found.` } });
+    }
+    return { data: hero };
+  });
 
   app.setErrorHandler((error, request, reply) => {
     if (
