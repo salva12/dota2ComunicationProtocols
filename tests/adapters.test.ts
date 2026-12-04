@@ -5,7 +5,13 @@ import { createRestApp } from '../apps/rest-api/src/app.js';
 import { createGraphqlApp } from '../apps/graphql-api/src/app.js';
 import { startGrpcServer } from '../apps/grpc-api/src/server.js';
 import { createPlaygroundRelay } from '../apps/grpc-api/src/playground-relay.js';
-import type { Hero, HeroCatalogService } from '@dota/core';
+import {
+  createHeroBenchmarkService,
+  createHeroCatalogService,
+  createInMemoryHeroRepository,
+  type Hero,
+  type HeroCatalogService
+} from '@dota/core';
 
 const hero: Hero = {
   id: 2,
@@ -50,6 +56,10 @@ const service: HeroCatalogService = {
   getHeroes: async () => [hero],
   getHero: async (id) => id === hero.id ? hero : null
 };
+const benchmarkService = createHeroBenchmarkService(
+  createHeroCatalogService(createInMemoryHeroRepository()),
+  service
+);
 const grpcPort = 51052;
 const relayPort = 51053;
 let rest: Awaited<ReturnType<typeof createRestApp>>;
@@ -58,12 +68,13 @@ let relay: Awaited<ReturnType<typeof createPlaygroundRelay>>;
 let grpcServer: grpc.Server;
 let grpcClient: grpc.Client;
 let getHeroMethod: ProtoServiceDefinition['GetHero'];
+let benchmarkHeroMethod: ProtoServiceDefinition['GetBenchmarkHero'];
 let grpcMethod: ProtoServiceDefinition['GetHeroes'];
 
 beforeAll(async () => {
-  rest = await createRestApp(service);
-  graphql = await createGraphqlApp(service);
-  grpcServer = await startGrpcServer(service, grpcPort);
+  rest = await createRestApp(service, benchmarkService);
+  graphql = await createGraphqlApp(service, benchmarkService);
+  grpcServer = await startGrpcServer(service, grpcPort, benchmarkService);
   relay = await createPlaygroundRelay(`127.0.0.1:${grpcPort}`);
   await relay.listen({ host: '127.0.0.1', port: relayPort });
   const packageDefinition = protoLoader.loadSync('contracts/protobuf/hero_catalog.proto', {
@@ -76,6 +87,9 @@ beforeAll(async () => {
   const getHero = serviceDefinition['GetHero'];
   if (!getHero) throw new Error('GetHero protobuf method definition is missing.');
   getHeroMethod = getHero;
+  const benchmarkHeroMethodDefinition = serviceDefinition['GetBenchmarkHero'];
+  if (!benchmarkHeroMethodDefinition) throw new Error('GetBenchmarkHero protobuf method definition is missing.');
+  benchmarkHeroMethod = benchmarkHeroMethodDefinition;
   grpcClient = new grpc.Client(`127.0.0.1:${grpcPort}`, grpc.credentials.createInsecure());
 }, 30_000);
 
@@ -176,6 +190,51 @@ describe('protocol adapters', () => {
       );
     });
     expect(grpcHero['hero']).toMatchObject({ id: 2, name: 'Axe' });
+
+    const memoryRest = await rest.inject({ method: 'GET', url: '/benchmark/in-memory/heroes/2' });
+    const postgresRest = await rest.inject({ method: 'GET', url: '/benchmark/postgres/heroes/2' });
+    expect(memoryRest.json().data).toMatchObject({ id: 2, name: 'Axe' });
+    expect(postgresRest.json().data).toMatchObject({ id: 2, name: 'Axe' });
+
+    const memoryGraphql = await graphql.inject({
+      method: 'POST',
+      url: '/graphql',
+      payload: {
+        query: 'query Benchmark($id: Int!, $scenario: BenchmarkScenario!) { benchmarkHero(id: $id, scenario: $scenario) { id name } }',
+        variables: { id: 2, scenario: 'IN_MEMORY' }
+      }
+    });
+    expect(memoryGraphql.json().data.benchmarkHero).toMatchObject({ id: 2, name: 'Axe' });
+
+    const memoryGrpc = await new Promise<Record<string, unknown>>((resolveCall, rejectCall) => {
+      grpcClient.makeUnaryRequest(
+        benchmarkHeroMethod.path,
+        benchmarkHeroMethod.requestSerialize,
+        benchmarkHeroMethod.responseDeserialize,
+        { id: 2, scenario: 'IN_MEMORY' },
+        (error, response) => {
+          if (error) rejectCall(error);
+          else if (!response) rejectCall(new Error('GetBenchmarkHero returned no response.'));
+          else resolveCall(response as Record<string, unknown>);
+        }
+      );
+    });
+    expect(memoryGrpc['hero']).toMatchObject({ id: 2, name: 'Axe' });
+
+    const postgresGrpc = await new Promise<Record<string, unknown>>((resolveCall, rejectCall) => {
+      grpcClient.makeUnaryRequest(
+        benchmarkHeroMethod.path,
+        benchmarkHeroMethod.requestSerialize,
+        benchmarkHeroMethod.responseDeserialize,
+        { id: 2, scenario: 'POSTGRES' },
+        (error, response) => {
+          if (error) rejectCall(error);
+          else if (!response) rejectCall(new Error('GetBenchmarkHero returned no response.'));
+          else resolveCall(response as Record<string, unknown>);
+        }
+      );
+    });
+    expect(postgresGrpc['hero']).toMatchObject({ id: 2, name: 'Axe' });
 
     const relayedHero = await relay.inject({ method: 'GET', url: '/heroes/2' });
     expect(relayedHero.statusCode).toBe(200);

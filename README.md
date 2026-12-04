@@ -82,6 +82,36 @@ Open <http://localhost:8080>, choose a seeded hero, then run one request or **Co
 
 Browser round-trip numbers include local browser/network overhead and are useful for this hands-on comparison, not a general benchmark. REST and GraphQL sizes are their JSON response bodies; gRPC size is its Protobuf response bytes, so it excludes the relay's JSON wrapper.
 
+## Controlled protocol benchmarks
+
+The separate benchmark dashboard at <http://localhost:8080/benchmark.html> displays results only after an actual benchmark run. It compares all six combinations sequentially: REST, GraphQL and native gRPC against the same Axe lookup, first using the static in-memory fixture and then the existing PostgreSQL repository. The in-memory use case does not use Prisma or query the database. REST and GraphQL use their native HTTP endpoints; k6 calls the gRPC service directly over the Docker network rather than through the browser relay.
+
+Run the default workload from PowerShell at the repository root:
+
+```powershell
+.\scripts\run-benchmarks.ps1
+```
+
+Defaults are 10 constant virtual users, 5 seconds of warm-up and 30 measured seconds for each protocol/scenario pair. Customize the run as needed:
+
+```powershell
+.\scripts\run-benchmarks.ps1 -Vus 25 -DurationSeconds 60 -WarmupSeconds 5
+```
+
+The runner rebuilds and starts PostgreSQL and the three APIs if required, waits for their health checks, and executes the six k6 runs serially. Docker Compose downloads the pinned k6 image on its first benchmark run; no host-installed k6 or Node.js is needed. The regular `docker compose up --build` flow is unchanged.
+
+Results are saved as timestamped JSON under `benchmarks/results/`, with the most recent complete run in `latest.json`. The dashboard reads that actual output; no values are shown as defaults or estimates. The results directory is excluded from Git. If a run fails partway through, it will not replace the previous complete `latest.json`.
+
+Metrics:
+
+- **p50/p95/p99 latency** are k6 request round-trip percentiles for measured requests; warm-up requests are excluded.
+- **RPS** is the measured request count divided by the configured measurement interval.
+- **Error rate** is failed measured requests divided by all measured requests.
+- **API CPU/memory** and **PostgreSQL CPU/memory** are sampled from Docker container statistics throughout each run, including warm-up. CPU reports average usage and sample count; memory reports average and peak. CPU can exceed 100% when a container uses multiple cores. The API container runs the Node.js process; the gRPC API container also includes its HTTP playground relay.
+- Runs are performed one at a time to avoid one protocol/scenario competing with another. Results still depend on the machine, Docker resource limits, and other running workloads. They are local measurements, not universal protocol rankings.
+
+The runner supports the same configurable parameters through the root `npm run benchmark` script on Windows PowerShell. Use `.\scripts\run-benchmarks.ps1` directly to pass non-default options.
+
 ## Architecture
 
 ```text
@@ -130,6 +160,7 @@ Root scripts:
 | `npm run db:migrate` | Apply checked-in Prisma migrations |
 | `npm run db:seed` | Insert/update the representative demo catalog |
 | `npm run db:setup` | Generate, migrate and seed the local database |
+| `npm run benchmark` | Execute all six controlled load tests with default settings (PowerShell) |
 | `npm run db -- --help` | Run Prisma CLI commands |
 
 Tests besides `test:unit` expect a migrated and seeded PostgreSQL database at `DATABASE_URL`. `npm test` exercises the three running protocol adapters against the real repository and compares a full hero response across REST, GraphQL and gRPC.

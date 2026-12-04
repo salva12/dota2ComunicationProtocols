@@ -5,6 +5,13 @@ package dota.heroes.v1;
 service HeroCatalog {
   rpc GetHeroes (GetHeroesRequest) returns (GetHeroesResponse);
   rpc GetHero (GetHeroRequest) returns (GetHeroResponse);
+  rpc GetBenchmarkHero (GetBenchmarkHeroRequest) returns (GetBenchmarkHeroResponse);
+}
+
+enum BenchmarkScenario {
+  BENCHMARK_SCENARIO_UNSPECIFIED = 0;
+  IN_MEMORY = 1;
+  POSTGRES = 2;
 }
 
 message GetHeroesRequest {}
@@ -18,6 +25,15 @@ message GetHeroRequest {
 }
 
 message GetHeroResponse {
+  Hero hero = 1;
+}
+
+message GetBenchmarkHeroRequest {
+  int32 id = 1;
+  BenchmarkScenario scenario = 2;
+}
+
+message GetBenchmarkHeroResponse {
   Hero hero = 1;
 }
 

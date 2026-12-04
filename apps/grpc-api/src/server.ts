@@ -9,11 +9,20 @@ import grpc, {
 import protoLoader from '@grpc/proto-loader';
 import { ReflectionService } from '@grpc/reflection';
 import {
+  type BenchmarkScenario,
+  createHeroBenchmarkService,
+  createHeroCatalogService,
+  createInMemoryHeroRepository,
   type Hero,
+  type HeroBenchmarkService,
   type HeroCatalogService
 } from '@dota/core';
 
-function registerHeroCatalog(server: Server, service: HeroCatalogService): void {
+function registerHeroCatalog(
+  server: Server,
+  service: HeroCatalogService,
+  benchmarkService: HeroBenchmarkService
+): void {
   const protoPath = fileURLToPath(new URL('../../../contracts/protobuf/hero_catalog.proto', import.meta.url));
   const packageDefinition = protoLoader.loadSync(protoPath, {
     keepCase: false,
@@ -79,6 +88,49 @@ function registerHeroCatalog(server: Server, service: HeroCatalogService): void 
           });
         }
       );
+    },
+    GetBenchmarkHero: (
+      call: ServerUnaryCall<{ id: number; scenario: 'IN_MEMORY' | 'POSTGRES' }, Record<string, unknown>>,
+      callback: sendUnaryData<Record<string, unknown>>
+    ) => {
+      const scenario: BenchmarkScenario | null = call.request.scenario === 'IN_MEMORY' || call.request.scenario === 'POSTGRES'
+        ? call.request.scenario
+        : null;
+      if (!scenario) {
+        callback({
+          code: grpc.status.INVALID_ARGUMENT,
+          details: 'A benchmark scenario (IN_MEMORY or POSTGRES) is required.',
+          metadata: new grpc.Metadata()
+        });
+        return;
+      }
+      void benchmarkService.getHero(scenario, call.request.id).then(
+        (hero) => {
+          if (!hero) {
+            callback({
+              code: grpc.status.NOT_FOUND,
+              details: `Hero ${call.request.id} was not found.`,
+              metadata: new grpc.Metadata()
+            });
+            return;
+          }
+          callback(null, { hero: toProtoHero(hero) });
+        },
+        (error: unknown) => {
+          console.error(JSON.stringify({
+            level: 'error',
+            event: 'grpc_benchmark_get_hero_failed',
+            heroId: call.request.id,
+            scenario,
+            error: error instanceof Error ? error.message : String(error)
+          }));
+          callback({
+            code: grpc.status.INTERNAL,
+            details: 'Unable to retrieve the benchmark hero.',
+            metadata: new grpc.Metadata()
+          });
+        }
+      );
     }
   });
   new ReflectionService(packageDefinition).addToServer(server);
@@ -102,10 +154,14 @@ function toProtoHero(hero: Hero): Record<string, unknown> {
 
 export async function startGrpcServer(
   service: HeroCatalogService,
-  port = Number(process.env.GRPC_PORT ?? 50051)
+  port = Number(process.env.GRPC_PORT ?? 50051),
+  benchmarkService: HeroBenchmarkService = createHeroBenchmarkService(
+    createHeroCatalogService(createInMemoryHeroRepository()),
+    service
+  )
 ): Promise<Server> {
   const server = new grpc.Server();
-  registerHeroCatalog(server, service);
+  registerHeroCatalog(server, service, benchmarkService);
   await new Promise<void>((resolveBind, reject) => {
     server.bindAsync(`0.0.0.0:${port}`, grpc.ServerCredentials.createInsecure(), (error) => {
       if (error) reject(error);

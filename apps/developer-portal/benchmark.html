@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101826">
+    <title>Measured Benchmarks · Dota API Protocol Lab</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/">DOTA<span> / PROTOCOL LAB</span></a>
+      <a class="text-link" href="/">Back to playground ↗</a>
+    </header>
+    <main>
+      <section class="hero benchmark-hero">
+        <p class="eyebrow">CONTROLLED LOAD TEST · k6</p>
+        <h1>Measured results.<br><span>No estimates.</span></h1>
+        <p class="intro">Compare REST, GraphQL and gRPC with the same Axe lookup, first from memory and then from PostgreSQL. Values appear here only after a real benchmark run.</p>
+        <div class="benchmark-command">
+          <p>Run from the repository root in PowerShell (Docker Compose starts the dependencies):</p>
+          <pre><code>.\scripts\run-benchmarks.ps1
+# Optional workload settings:
+.\scripts\run-benchmarks.ps1 -Vus 25 -DurationSeconds 60 -WarmupSeconds 5</code></pre>
+        </div>
+      </section>
+      <section class="benchmark-results" aria-live="polite">
+        <p id="benchmark-status" class="status">Loading the latest measured results…</p>
+        <div id="benchmark-meta" class="benchmark-meta"></div>
+        <div id="benchmark-scenarios"></div>
+      </section>
+      <section class="benchmark-notes">
+        <h2>Method and metric definitions</h2>
+        <ul>
+          <li>Each run uses the same hero (ID 2) and requests the full hero shape. Six protocol/scenario combinations run sequentially to avoid cross-case load.</li>
+          <li>k6 generates the configured constant virtual-user workload. Warm-up requests are sent but excluded from latency, throughput and error metrics.</li>
+          <li>Latency is request round-trip time measured by k6. RPS is measured request count divided by the configured measurement interval. Error rate is failed measured requests divided by all measured requests.</li>
+          <li>CPU and memory are observed from Docker container statistics throughout each run, including warm-up. The API container runs the Node.js process (the gRPC container also hosts the browser relay); PostgreSQL values refer to its database container. CPU shows its average and sample count; memory shows its average and peak. CPU can exceed 100% when a container uses multiple cores.</li>
+          <li>In-memory responses use a static Axe fixture and do not call Prisma or PostgreSQL. PostgreSQL responses use the existing repository. The benchmark results are local to this machine and depend on its workload and hardware.</li>
+        </ul>
+      </section>
+      <footer>
+        <span>Benchmark output is generated from actual k6 and Docker measurements.</span>
+        <span>Guides and item builds are community/demo data, not official Valve recommendations.</span>
+      </footer>
+    </main>
+    <script type="module" src="/benchmark.js?v=1"></script>
+  </body>
+</html>

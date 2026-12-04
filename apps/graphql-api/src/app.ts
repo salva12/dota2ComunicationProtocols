@@ -1,10 +1,13 @@
 import { ApolloServer } from '@apollo/server';
 import fastifyApollo from '@as-integrations/fastify';
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { HeroCatalogService } from '@dota/core';
+import type { HeroBenchmarkService, HeroCatalogService } from '@dota/core';
 import { resolvers, typeDefs } from './schema.js';
 
-export async function createGraphqlApp(service: HeroCatalogService): Promise<FastifyInstance> {
+export async function createGraphqlApp(
+  service: HeroCatalogService,
+  benchmarkService: HeroBenchmarkService
+): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
   const apollo = new ApolloServer({
     typeDefs,
@@ -12,7 +15,11 @@ export async function createGraphqlApp(service: HeroCatalogService): Promise<Fas
       ...resolvers,
       Query: {
         heroes: () => service.getHeroes(),
-        hero: (_parent: unknown, args: { id: number }) => service.getHero(args.id)
+        hero: (_parent: unknown, args: { id: number }) => service.getHero(args.id),
+        benchmarkHero: (
+          _parent: unknown,
+          args: { id: number; scenario: 'IN_MEMORY' | 'POSTGRES' }
+        ) => benchmarkService.getHero(args.scenario, args.id)
       }
     }
   });

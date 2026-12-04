@@ -95,6 +95,8 @@ services:
       context: .
       dockerfile: docker/portal.Dockerfile
     ports: ["${PORTAL_PORT:-8080}:80"]
+    volumes:
+      - ./benchmarks/results:/usr/share/nginx/html/benchmark-results:ro
     depends_on:
       rest-api:
         condition: service_healthy
@@ -107,6 +109,22 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    networks: [dota-internal]
+
+  benchmark-runner:
+    image: grafana/k6:0.54.0
+    profiles: [benchmark]
+    volumes:
+      - ./benchmarks/k6:/scripts:ro
+      - ./contracts/protobuf:/contracts/protobuf:ro
+      - ./benchmarks/results:/results
+    depends_on:
+      rest-api:
+        condition: service_healthy
+      graphql-api:
+        condition: service_healthy
+      grpc-api:
+        condition: service_healthy
     networks: [dota-internal]
 
 volumes:

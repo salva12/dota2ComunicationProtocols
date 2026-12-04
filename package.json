@@ -21,7 +21,8 @@
     "db:generate": "prisma generate --schema packages/core/prisma/schema.prisma",
     "db:migrate": "prisma migrate deploy --schema packages/core/prisma/schema.prisma",
     "db:seed": "tsx packages/core/prisma/seed.ts",
-    "db:setup": "npm run db:generate && npm run db:migrate && npm run db:seed"
+    "db:setup": "npm run db:generate && npm run db:migrate && npm run db:seed",
+    "benchmark": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-benchmarks.ps1"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",

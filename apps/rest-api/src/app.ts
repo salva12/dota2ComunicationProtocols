@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import type { HeroCatalogService } from '@dota/core';
+import type { BenchmarkScenario, HeroBenchmarkService, HeroCatalogService } from '@dota/core';
 
 const objectString = { type: 'object', additionalProperties: { type: 'string' } };
 const stringArray = { type: 'array', items: { type: 'string' } };
@@ -99,7 +99,10 @@ const schemas = [
   }
 ];
 
-export async function createRestApp(service: HeroCatalogService): Promise<FastifyInstance> {
+export async function createRestApp(
+  service: HeroCatalogService,
+  benchmarkService: HeroBenchmarkService
+): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
     ajv: { customOptions: { removeAdditional: false } }
@@ -162,6 +165,42 @@ export async function createRestApp(service: HeroCatalogService): Promise<Fastif
     }
     return { data: hero };
   });
+
+  app.get<{ Params: { id: number; scenario: 'in-memory' | 'postgres' } }>(
+    '/benchmark/:scenario/heroes/:id',
+    {
+      schema: {
+        tags: ['heroes'],
+        summary: 'Benchmark one hero in a selected data scenario',
+        description: 'Returns the same Axe response from memory without a database query, or from PostgreSQL.',
+        params: {
+          type: 'object',
+          required: ['scenario', 'id'],
+          properties: {
+            scenario: { type: 'string', enum: ['in-memory', 'postgres'] },
+            id: { type: 'integer', minimum: 1 }
+          },
+          additionalProperties: false
+        },
+        response: {
+          200: { $ref: 'HeroResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+          500: { $ref: 'ErrorResponse#' }
+        }
+      }
+    },
+    async (request, reply) => {
+      const scenario: BenchmarkScenario = request.params.scenario === 'in-memory' ? 'IN_MEMORY' : 'POSTGRES';
+      const hero = await benchmarkService.getHero(scenario, request.params.id);
+      if (!hero) {
+        return reply.code(404).send({
+          error: { code: 'HERO_NOT_FOUND', message: `Hero ${request.params.id} was not found.` }
+        });
+      }
+      return { data: hero };
+    }
+  );
 
   app.setErrorHandler((error, request, reply) => {
     if (

@@ -2,6 +2,12 @@ export const typeDefs = `
   type Query {
     heroes: [Hero!]!
     hero(id: Int!): Hero
+    benchmarkHero(id: Int!, scenario: BenchmarkScenario!): Hero
+  }
+
+  enum BenchmarkScenario {
+    IN_MEMORY
+    POSTGRES
   }
 
   type Hero {

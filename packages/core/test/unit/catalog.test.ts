@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createHeroCatalogService, type Hero } from '@dota/core';
+import {
+  createHeroBenchmarkService,
+  createHeroCatalogService,
+  createInMemoryHeroRepository,
+  type Hero
+} from '@dota/core';
 
 describe('hero catalog application service', () => {
   it('returns the repository catalog without protocol-specific transformation', async () => {
@@ -33,6 +38,39 @@ describe('hero catalog application service', () => {
     expect(repository.findAll).toHaveBeenCalledOnce();
     await expect(service.getHero(2)).resolves.toBe(records[0]);
     expect(repository.findById).toHaveBeenCalledWith(2);
+  });
+
+  describe('hero benchmark scenario routing', () => {
+    it('serves the static fixture without calling the PostgreSQL catalog', async () => {
+      const postgresCatalog = {
+        getHeroes: vi.fn(),
+        getHero: vi.fn()
+      };
+      const memoryCatalog = createHeroCatalogService(createInMemoryHeroRepository());
+      const benchmark = createHeroBenchmarkService(memoryCatalog, postgresCatalog);
+
+      const result = await benchmark.getHero('IN_MEMORY', 2);
+
+      expect(result?.name).toBe('Axe');
+      expect(postgresCatalog.getHero).not.toHaveBeenCalled();
+    });
+
+    it('routes the PostgreSQL scenario to the database-backed catalog', async () => {
+      const memoryCatalog = {
+        getHeroes: vi.fn(),
+        getHero: vi.fn()
+      };
+      const postgresHero = { id: 2, name: 'Axe' } as Hero;
+      const postgresCatalog = {
+        getHeroes: vi.fn(),
+        getHero: vi.fn().mockResolvedValue(postgresHero)
+      };
+      const benchmark = createHeroBenchmarkService(memoryCatalog, postgresCatalog);
+
+      await expect(benchmark.getHero('POSTGRES', 2)).resolves.toBe(postgresHero);
+      expect(postgresCatalog.getHero).toHaveBeenCalledWith(2);
+      expect(memoryCatalog.getHero).not.toHaveBeenCalled();
+    });
   });
 
   it('propagates repository failures instead of returning an empty catalog', async () => {
